@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Code Saver — บันทึกโค้ดเป็น index.html</title>
+<style>
+  :root{
+    --bg:#0f1117;
+    --panel:#171a21;
+    --border:#2a2f3a;
+    --text:#e6e9ef;
+    --muted:#8b93a7;
+    --accent:#4f8cff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    display:flex;flex-direction:column;
+    background:var(--bg);color:var(--text);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;
+  }
+
+  header{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:10px 14px;background:var(--panel);
+    border-bottom:1px solid var(--border);
+  }
+  .brand{font-weight:700;font-size:15px;white-space:nowrap}
+  .brand small{color:var(--muted);font-weight:400;font-size:12px;margin-left:6px}
+
+  #filename{
+    flex:1 1 200px;min-width:150px;
+    background:#0c0e14;border:1px solid var(--border);border-radius:8px;
+    color:var(--text);padding:9px 12px;font-size:14px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  #filename:focus{
+    outline:none;border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(79,140,255,.15);
+  }
+
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+
+  button{
+    font:inherit;font-size:14px;border-radius:8px;padding:9px 14px;
+    cursor:pointer;border:1px solid var(--border);
+    background:#1e222c;color:var(--text);transition:.15s;
+    white-space:nowrap;
+  }
+  button:hover{background:#262b37}
+  button:active{transform:translateY(1px)}
+  button.primary{
+    background:var(--accent);border-color:var(--accent);
+    color:#fff;font-weight:600;
+  }
+  button.primary:hover{background:#3d7bf0}
+
+  main{flex:1;min-height:0;display:flex}
+  #editor{
+    flex:1;width:100%;resize:none;border:0;outline:none;
+    background:var(--bg);color:var(--text);
+    padding:16px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:14px;line-height:1.6;tab-size:2;
+  }
+  #editor::placeholder{color:#4a5164}
+
+  footer{
+    display:flex;justify-content:space-between;gap:16px;
+    padding:8px 14px;background:var(--panel);
+    border-top:1px solid var(--border);
+    font-size:12px;color:var(--muted);
+  }
+
+  #toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);
+    background:#1e222c;border:1px solid var(--border);
+    padding:10px 18px;border-radius:10px;font-size:14px;
+    opacity:0;pointer-events:none;transition:.25s;
+    box-shadow:0 10px 30px rgba(0,0,0,.45);
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">📄 Code Saver <small>วางโค้ด → กดบันทึก</small></div>
+  <input id="filename" value="index.html" spellcheck="false" placeholder="index.html">
+  <div class="actions">
+    <button id="openBtn">เปิดไฟล์</button>
+    <button id="previewBtn">พรีวิว</button>
+    <button id="saveBtn" class="primary">บันทึก (Ctrl+S)</button>
+  </div>
+  <input type="file" id="fileInput" accept=".html,.htm,.css,.js,.txt,.json,.svg,.md" hidden>
+</header>
+
+<main>
+  <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off"
+    placeholder="วางโค้ด HTML ของคุณที่นี่ แล้วกด บันทึก (Ctrl+S)…"></textarea>
+</main>
+
+<footer>
+  <span id="status">0 บรรทัด · 0 ตัวอักษร</span>
+  <span id="hint">💾 ไฟล์จะถูกดาวน์โหลดลงเครื่องทันที</span>
+</footer>
+
+<div id="toast"></div>
+
+<script>
+  const editor        = document.getElementById('editor');
+  const filenameInput = document.getElementById('filename');
+  const saveBtn       = document.getElementById('saveBtn');
+  const previewBtn    = document.getElementById('previewBtn');
+  const openBtn       = document.getElementById('openBtn');
+  const fileInput     = document.getElementById('fileInput');
+  const statusEl      = document.getElementById('status');
+  const toastEl       = document.getElementById('toast');
+
+  /* ---------- Toast ---------- */
+  let toastTimer;
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  }
+
+  /* ---------- ชื่อไฟล์ ---------- */
+  function getFileName(){
+    let n = (filenameInput.value || '').trim() || 'index.html';
+    if (!/\.[a-z0-9]+$/i.test(n)) n += '.html';
+    return n;
+  }
+
+  /* ---------- บันทึกไฟล์ ---------- */
+  function save(){
+    const code = editor.value;
+    const name = getFileName();
+    const blob = new Blob([code], { type: 'text/html;charset=utf-8' });
+    const url  = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast('บันทึกแล้ว → ' + name);
+  }
+
+  /* ---------- พรีวิว ---------- */
+  function preview(){
+    const blob = new Blob([editor.value], { type: 'text/html;charset=utf-8' });
+    const url  = URL.createObjectURL(blob);
+    const w = window.open(url, '_blank');
+    if (!w) {
+      toast('เบราว์เซอร์บล็อกป๊อปอัป ลองอนุญาตก่อน');
+      URL.revokeObjectURL(url);
+    } else {
+      setTimeout(() => URL.revokeObjectURL(url), 300000);
+    }
+  }
+
+  /* ---------- เปิดไฟล์ ---------- */
+  openBtn.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      editor.value = reader.result;
+      filenameInput.value = f.name;
+      updateStatus();
+      saveDraft();
+      toast('โหลดแล้ว: ' + f.name);
+    };
+    reader.readAsText(f, 'utf-8');
+    fileInput.value = '';
+  });
+
+  /* ---------- สถานะ ---------- */
+  function updateStatus(){
+    const v = editor.value;
+    const lines = v ? v.split('\n').length : 0;
+    statusEl.textContent = lines + ' บรรทัด · ' + v.length.toLocaleString() + ' ตัวอักษร';
+  }
+
+  /* ---------- บันทึกฉบับร่างอัตโนมัติ ---------- */
+  const DRAFT = 'code-saver-draft';
+  const DRAFT_NAME = 'code-saver-draft-name';
+  let draftTimer;
+  function saveDraft(){
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => {
+      try {
+        localStorage.setItem(DRAFT, editor.value);
+        localStorage.setItem(DRAFT_NAME, filenameInput.value);
+      } catch (e) {}
+    }, 400);
+  }
+
+  /* ---------- Event: พิมพ์ ---------- */
+  editor.addEventListener('input', () => {
+    updateStatus();
+    saveDraft();
+  });
+
+  /* ---------- Tab / Shift+Tab ---------- */
+  editor.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    e.preventDefault();
+    const start = editor.selectionStart;
+    const end   = editor.selectionEnd;
+
+    if (e.shiftKey) {
+      const before = editor.value.slice(0, start);
+      const m = before.match(/ {1,2}$/);
+      if (m) {
+        editor.setRangeText('', start - m[0].length, start, 'end');
+        editor.dispatchEvent(new Event('input'));
+      }
+    } else {
+      editor.setRangeText('  ', start, end, 'end');
+      editor.dispatchEvent(new Event('input'));
+    }
+  });
+
+  /* ---------- ปุ่มบันทึก / Ctrl+S ---------- */
+  saveBtn.addEventListener('click', save);
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      save();
+    }
+  });
+
+  previewBtn.addEventListener('click', preview);
+
+  /* ---------- โหลดฉบับร่าง ---------- */
+  (function init(){
+    try {
+      const d = localStorage.getItem(DRAFT);
+      if (d) editor.value = d;
+      const n = localStorage.getItem(DRAFT_NAME);
+      if (n) filenameInput.value = n;
+    } catch (e) {}
+    updateStatus();
+  })();
+</script>
+</body>
+</html>
